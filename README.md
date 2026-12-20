@@ -6,6 +6,7 @@ A macOS fork of [IINA](https://github.com/iina/iina) for reviewing cuts. [Releas
 
 Open a local video and move the pointer to show the timeline. Drag the filmstrip or waveform to seek precisely during the drag. The player keeps only the newest waiting position while decoding. Fast drags can skip intermediate pictures to keep up.
 
+- Press **⌘⇧W** for the previous frame or **⌘⇧E** for the next frame. Both pause playback and work in all five bundled keyboard presets.
 - Hold **Shift** while dragging for one frame per four horizontal points. Start on the playhead to fine-tune the current shot. The gold number is the zero-based frame index.
 - Scroll over the strip for individual steps, even in **Fit**. Use **Frames** for a strip of adjacent frames, **− / +** for zoom or click the time readout to jump.
 - The regular playback slider also seeks precisely during a drag. The small timeline preview uses decoded frames cached in memory.
