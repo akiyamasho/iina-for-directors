@@ -26,7 +26,7 @@ fileprivate let ui = UIHelper(scope: "about")
 class AboutWindowController: NSWindowController {
   private let windowBackgroundBox = NSBox()
   private let iconImageView = NSImageView()
-  private let iinaLabel = NSTextField(labelWithString: "IINA")
+  private let iinaLabel = NSTextField(labelWithString: "IINA for Directors")
   private let versionLabel = NSTextField(labelWithString: "")
   private let mpvVersionLabel = NSTextField(labelWithString: "")
   private let ffmpegVersionLabel = NSTextField(labelWithString: "")
@@ -156,7 +156,7 @@ class AboutWindowController: NSWindowController {
     iconImageView.padding(.top(40)).size(width: 80, height: 80).center(.x)
 
     iinaLabel.translatesAutoresizingMaskIntoConstraints = false
-    iinaLabel.font = NSFont.systemFont(ofSize: 24, weight: .light)
+    iinaLabel.font = NSFont.systemFont(ofSize: 20, weight: .medium)
     sidebar.addSubview(iinaLabel)
     iinaLabel.spacing(.top(8), to: iconImageView).center(.x)
 
@@ -316,7 +316,7 @@ class AboutWindowController: NSWindowController {
 
   @objc func openCommitLink() {
     guard let commitSHA = InfoDictionary.shared.buildCommit else { return }
-    NSWorkspace.shared.open(.init(string: "https://github.com/iina/iina/commit/\(commitSHA)")!)
+    NSWorkspace.shared.open(.init(string: "https://github.com/akiyamasho/iina-for-directors/commit/\(commitSHA)")!)
   }
 
   @objc func sectionBtnAction(_ sender: NSButton) {

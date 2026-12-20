@@ -1009,6 +1009,39 @@ class PlayerCore: NSObject {
     mpv.setFlag(MPVOption.Audio.mute, newState)
   }
 
+  // All scrub scheduling is owned by the main thread. Only the latest drag
+  // position is sent during each interval; release always sends an exact seek.
+  private var pendingScrub: DispatchWorkItem?
+  private var scrubTarget: Double?
+  private var scrubGeneration = 0
+
+  func scrub(to seconds: Double, final: Bool, precise: Bool = false) {
+    guard seconds.isFinite, info.state.active else { return }
+    let duration = info.videoDuration?.second ?? 0
+    let target = max(0, duration > 0 ? min(seconds, max(0, duration - 0.001)) : seconds)
+    scrubTarget = target
+    if final {
+      pendingScrub?.cancel()
+      pendingScrub = nil
+      scrubTarget = nil
+      mpv.asyncCommand(.seek, args: ["\(target)", "absolute+exact"], checkError: false,
+                       replyUserdata: 0, level: .verbose)
+      return
+    }
+    guard pendingScrub == nil else { return }
+    let generation = scrubGeneration
+    let work = DispatchWorkItem { [weak self] in
+      guard let self = self, self.scrubGeneration == generation else { return }
+      self.pendingScrub = nil
+      guard let target = self.scrubTarget, self.info.state.active else { return }
+      self.scrubTarget = nil
+      self.mpv.asyncCommand(.seek, args: ["\(target)", precise ? "absolute+exact" : "absolute+keyframes"], checkError: false,
+                            replyUserdata: 0, level: .verbose)
+    }
+    pendingScrub = work
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.016, execute: work)
+  }
+
   func seek(percent: Double, forceExact: Bool = false) {
     var percent = percent
     // mpv will play next file automatically when seek to EOF.
@@ -1049,7 +1082,9 @@ class PlayerCore: NSObject {
   }
 
   func seek(absoluteSecond: Double) {
-    mpv.command(.seek, args: ["\(absoluteSecond)", "absolute+exact"])
+    guard absoluteSecond.isFinite else { return }
+    mpv.asyncCommand(.seek, args: ["\(absoluteSecond)", "absolute+exact"], checkError: false,
+                     replyUserdata: 0, level: .verbose)
   }
 
   func frameStep(backwards: Bool) {
@@ -2088,6 +2123,11 @@ class PlayerCore: NSObject {
   /// - Important: The event may be received after IINA has started to stop and shutdown the core. The event must be ignored if
   ///         the player is no longer active.
   func fileStarted(path: String) {
+    mainWindow.directorTimeline?.reset()
+    scrubGeneration += 1
+    pendingScrub?.cancel()
+    pendingScrub = nil
+    scrubTarget = nil
     guard info.state.active else { return }
     log("File started")
 
@@ -2219,6 +2259,7 @@ class PlayerCore: NSObject {
     }
     // call `trackListChanged` to load tracks and check whether need to switch to music mode
     trackListChanged()
+    mainWindow.directorTimeline?.sync()
     getPlaylist()
     getChapters()
     syncAbLoop()

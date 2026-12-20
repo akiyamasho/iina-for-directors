@@ -38,13 +38,13 @@
 "4ae-MT-2L1.title" = "Zpoždění zvuku +0,5 s";
 
 /* Class = "NSMenuItem"; title = "Quit IINA"; ObjectID = "4sb-4s-VLi"; */
-"4sb-4s-VLi.title" = "Ukončit IINA";
+"4sb-4s-VLi.title" = "Ukončit IINA for Directors";
 
 /* Class = "NSMenuItem"; title = "Reset Speed"; ObjectID = "5Gn-90-oDu"; */
 "5Gn-90-oDu.title" = "Skutečná rychlost";
 
 /* Class = "NSMenuItem"; title = "About IINA"; ObjectID = "5kV-Vb-QxS"; */
-"5kV-Vb-QxS.title" = "O aplikaci IINA";
+"5kV-Vb-QxS.title" = "O aplikaci IINA for Directors";
 
 /* Class = "NSMenu"; title = "Rotation"; ObjectID = "5xN-ZB-VLI"; */
 "5xN-ZB-VLI.title" = "Otočit";
@@ -134,7 +134,7 @@
 "F6G-Ln-fqI.title" = "Další kapitola";
 
 /* Class = "NSMenuItem"; title = "IINA Help"; ObjectID = "FKE-Sm-Kum"; */
-"FKE-Sm-Kum.title" = "Nápověda pro IINA";
+"FKE-Sm-Kum.title" = "Nápověda pro IINA for Directors";
 
 /* Class = "NSMenu"; title = "Video Track"; ObjectID = "FTu-CF-O0R"; */
 "FTu-CF-O0R.title" = "Video stopa";
@@ -224,7 +224,7 @@
 "OY7-WF-poV.title" = "Minimalizovat";
 
 /* Class = "NSMenuItem"; title = "Hide IINA"; ObjectID = "Olw-nP-bQN"; */
-"Olw-nP-bQN.title" = "Skrýt IINA";
+"Olw-nP-bQN.title" = "Skrýt IINA for Directors";
 
 /* Class = "NSMenuItem"; title = "Reset Subtitle Scale"; ObjectID = "P1a-ot-P31"; */
 "P1a-ot-P31.title" = "Resetovat velikost titulků";
@@ -518,4 +518,4 @@
 "Qwb-26-zjX.title" = "Otevřít URL…";
 
 /* Class = "NSMenuItem"; title = "Release Highlights"; ObjectID = "kOx-hc-aQG"; */
-"kOx-hc-aQG.title" = "Co je v IINA nového";
+"kOx-hc-aQG.title" = "Co je v IINA for Directors nového";

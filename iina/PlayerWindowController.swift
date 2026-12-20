@@ -732,7 +732,11 @@ class PlayerWindowController: NSWindowController, NSWindowDelegate {
   @IBAction func playSliderChanges(_ sender: NSSlider) {
     guard player.info.state.active else { return }
     let percentage = 100 * sender.doubleValue / sender.maxValue
-    player.seek(percent: percentage, forceExact: !followGlobalSeekTypeWhenAdjustSlider)
+    if let duration = player.info.videoDuration?.second, duration > 0 {
+      player.scrub(to: duration * percentage / 100, final: NSApp.currentEvent?.type != .leftMouseDragged)
+    } else {
+      player.seek(percent: percentage, forceExact: !followGlobalSeekTypeWhenAdjustSlider)
+    }
   }
 
   internal func handleIINACommand(_ cmd: IINACommand) {

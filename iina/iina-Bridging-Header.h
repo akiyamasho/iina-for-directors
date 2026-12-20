@@ -17,6 +17,8 @@
 #import "FixedFontManager.h"
 #import "ObjcUtils.h"
 #import "FFmpegController.h"
+#import "DirectorFrames.h"
+#import "DirectorWaveform.h"
 
 #import <CommonCrypto/CommonCrypto.h>
 

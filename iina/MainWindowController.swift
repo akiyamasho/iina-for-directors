@@ -87,6 +87,7 @@ class MainWindowController: PlayerWindowController {
 
   var osc: OSCController!
   var currentControlBar: NSView?
+  var directorTimeline: DirectorTimeline!
   var oscBottomView: OSCBottomView!
   var oscFloatingView: OSCFloatingView!
   var oscMinimalView: OSCMinimalView!
@@ -443,7 +444,7 @@ class MainWindowController: PlayerWindowController {
   private var videoContainerConstraints: [NSLayoutConstraint.Attribute: NSLayoutConstraint] = [:]
 
   override var mouseActionDisabledViews: [NSView?] {
-    sidebars.mouseActionDisabledViews + osc.currentOSCViews + [titleBarView]
+    sidebars.mouseActionDisabledViews + osc.currentOSCViews + [titleBarView, directorTimeline]
   }
 
   // MARK: - PIP
@@ -540,6 +541,11 @@ class MainWindowController: PlayerWindowController {
     // osc
 
     oscBottomView.setupConstraints()
+    directorTimeline = DirectorTimeline(self, in: cv)
+    let clearance = oscFloatingView.bottomAnchor.constraint(greaterThanOrEqualTo: directorTimeline.topAnchor, constant: 8)
+    clearance.priority = .init(850)
+    clearance.isActive = true
+    fadeableViews.add(directorTimeline) { .auto }
     oscMinimalView.setupConstraints()
     self.osc = OSCController(mainWindow: self)
     osc.initialize()
@@ -1260,6 +1266,7 @@ class MainWindowController: PlayerWindowController {
   }
 
   func windowWillClose(_ notification: Notification) {
+    directorTimeline?.reset()
     shouldApplyInitialWindowSize = true
     // Close PIP
     if pipStatus == .inPIP {
@@ -1804,6 +1811,7 @@ class MainWindowController: PlayerWindowController {
       liveText.requestAnalysis()
     }
 
+    directorTimeline?.resizeTrack()
     // update control bar position
     if oscPosition == .floating {
       oscFloatingView.updatePosition()
@@ -1988,7 +1996,7 @@ class MainWindowController: PlayerWindowController {
 
   func updateTimer(for event: NSEvent) {
     // check whether mouse is in osc
-    if !isMouseInWindow || event.inAnyOf(osc.currentOSCViews + [titleBarView]) {
+    if !isMouseInWindow || event.inAnyOf(osc.currentOSCViews + [titleBarView, directorTimeline]) {
       destroyTimer()
     } else {
       updateTimer()
@@ -2609,6 +2617,7 @@ class MainWindowController: PlayerWindowController {
 
   override func updatePlayTime(withDuration duration: Bool, andProgressBar: Bool) {
     super.updatePlayTime(withDuration: duration, andProgressBar: andProgressBar)
+    directorTimeline?.sync()
     syncPIPPlaybackState()
 
     if osdAnimationState == .shown, let osdLastMessage = self.osdLastMessage {

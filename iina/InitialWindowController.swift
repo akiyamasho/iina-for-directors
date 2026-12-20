@@ -113,7 +113,7 @@ class InitialWindowController: NSWindowController {
     let appIcon = ui.image(iconImage, size: 68)
     appIcon.translatesAutoresizingMaskIntoConstraints = false
 
-    let iinaLabel = NSTextField(labelWithString: "IINA")
+    let iinaLabel = NSTextField(labelWithString: "IINA for Directors")
     iinaLabel.font = .systemFont(ofSize: 20, weight: .bold)
     let versionLabel = NSTextField(labelWithString: "")
     versionLabel.translatesAutoresizingMaskIntoConstraints = false

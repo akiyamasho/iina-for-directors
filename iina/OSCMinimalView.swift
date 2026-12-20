@@ -82,7 +82,7 @@ class OSCMinimalView: NSView {
     rightArrowView.setContent(rightArrow)
 
     addSubview(progressView)
-    progressView.padding(.bottom(10), .horizontal(12))
+    progressView.padding(.horizontal(12))
 
     addSubview(toolbarView)
     toolbarView.padding(.trailing(12))
@@ -115,6 +115,7 @@ class OSCMinimalView: NSView {
 
   func setupConstraints() {
     padding(.vertical)
+    progressView.bottomAnchor.constraint(equalTo: mainWindow.directorTimeline.topAnchor, constant: -10).isActive = true
     mainWindow.sidebars.pinBetweenSidebars(self)
   }
 

@@ -183,9 +183,12 @@ class PlaySliderCell: NSSliderCell {
   }
 
   override func stopTracking(last lastPoint: NSPoint, current stopPoint: NSPoint, in controlView: NSView, mouseIsUp flag: Bool) {
+    super.stopTracking(last: lastPoint, current: stopPoint, in: controlView, mouseIsUp: flag)
+    if let slider = controlView as? NSSlider, let duration = playerCore.info.videoDuration?.second, duration > 0 {
+      playerCore.scrub(to: duration * slider.doubleValue / slider.maxValue, final: true)
+    }
     if !isPausedBeforeSeeking {
       playerCore.resume()
     }
-    super.stopTracking(last: lastPoint, current: stopPoint, in: controlView, mouseIsUp: flag)
   }
 }

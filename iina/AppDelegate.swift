@@ -8,12 +8,11 @@
 
 import Cocoa
 import MediaPlayer
-import Sparkle
 
 let IINA_ENABLE_PLUGIN_SYSTEM = true
 
 /** Max time interval for repeated `application(_:openFile:)` calls. */
-fileprivate let OpenFileRepeatTime = TimeInterval(0.2)
+fileprivate let OpenFileRepeatTime = TimeInterval(0.02)
 /** Tags for "Open File/URL" menu item when "Always open file in new windows" is off. Vice versa. */
 fileprivate let NormalMenuItemTag = 0
 /** Tags for "Open File/URL in New Window" when "Always open URL" when "Open file in new windows" is off. Vice versa. */
@@ -21,7 +20,7 @@ fileprivate let AlternativeMenuItemTag = 1
 
 
 @NSApplicationMain
-class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
+class AppDelegate: NSObject, NSApplicationDelegate {
 
   /// The `AppDelegate` singleton object.
   static var shared: AppDelegate { NSApp.delegate as! AppDelegate }
@@ -169,11 +168,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
     }
   }
 
-  // MARK: - SPUUpdaterDelegate
-  @IBOutlet var updaterController: SPUStandardUpdaterController!
-
-  func feedURLString(for updater: SPUUpdater) -> String? {
-    return Preference.bool(for: .receiveBetaUpdate) ? AppData.appcastBetaLink : AppData.appcastLink
+  @IBAction func showDirectorReleases(_ sender: AnyObject) {
+    if let url = URL(string: AppData.githubLink + "/releases") { NSWorkspace.shared.open(url) }
   }
 
   // MARK: - App Delegate
@@ -198,23 +194,29 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
       Logger.log(line)
     }
 
-    // Useful to know the versions of significant dependencies that are being used so log that
-    // information as well when it can be obtained.
-    Logger.log(MPVOptionDefaults.shared.mpvVersion)
-    Logger.log("FFmpeg \(String(cString: av_version_info()))")
-    // FFmpeg libraries and their versions in alphabetical order.
-    let libraries: [(name: String, version: UInt32)] = [("libavcodec", avcodec_version()), ("libavformat", avformat_version()), ("libavutil", avutil_version()), ("libswscale", swscale_version())]
-    for library in libraries {
-      // The version of FFmpeg libraries is encoded into an unsigned integer in a proprietary
-      // format which needs to be decoded into a string for display.
-      Logger.log("  \(library.name) \(AppDelegate.versionAsString(library.version))")
+    // Defer the diagnostics-only mpv instance and color panel until after first paint.
+    DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+      guard let self, !self.isTerminating else { return }
+      NSColorPanel.shared.showsAlpha = true
+      guard Logger.isEmitting(.debug) else { return }
+      // Useful to know the versions of significant dependencies that are being used so log that
+      // information as well when it can be obtained.
+      Logger.log(MPVOptionDefaults.shared.mpvVersion)
+      Logger.log("FFmpeg \(String(cString: av_version_info()))")
+      // FFmpeg libraries and their versions in alphabetical order.
+      let libraries: [(name: String, version: UInt32)] = [("libavcodec", avcodec_version()), ("libavformat", avformat_version()), ("libavutil", avutil_version()), ("libswscale", swscale_version())]
+      for library in libraries {
+        // The version of FFmpeg libraries is encoded into an unsigned integer in a proprietary
+        // format which needs to be decoded into a string for display.
+        Logger.log("  \(library.name) \(AppDelegate.versionAsString(library.version))")
+      }
+      Logger.log("libass \(MPVOptionDefaults.shared.libassVersion)")
+  
+      self.logBuildDetails()
+      self.logPlatformDetails()
+      self.logScreenDetails()
+      Preference.logSettings()
     }
-    Logger.log("libass \(MPVOptionDefaults.shared.libassVersion)")
-
-    logBuildDetails()
-    logPlatformDetails()
-    logScreenDetails()
-    Preference.logSettings()
 
     Logger.log("App will launch")
 
@@ -232,16 +234,6 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
     // Check for legacy pref entries and migrate them to their modern equivalents.
     LegacyMigration.shared.migrateLegacyPreferences()
     LegacyMigration.shared.migrateToneMappingTargetPeak()
-
-    // guide window
-    switch InfoDictionary.shared.buildType {
-    case .release, .beta:
-      if FirstRunManager.isFirstRun(for: .init("firstLaunchAfter\(version)")) {
-        guideWindow.show(pages: [.highlights])
-      }
-    default:
-      break
-    }
 
     // Hide Window > "Enter Full Screen" menu item, because this is already present in the Video menu
     UserDefaults.standard.set(false, forKey: "NSFullScreenMenuItemEverywhere")
@@ -345,20 +337,11 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
       getReady()
     }
 
-    // see https://sparkle-project.org/documentation/api-reference/Classes/SPUUpdater.html#/c:objc(cs)SPUUpdater(im)clearFeedURLFromUserDefaults
-    updaterController.updater.clearFeedURLFromUserDefaults()
-
-    // show alpha in color panels
-    NSColorPanel.shared.showsAlpha = true
-
     // other initializations at App level
     NSApp.isAutomaticCustomizeTouchBarMenuItemEnabled = false
     NSWindow.allowsAutomaticWindowTabbing = false
 
     JavascriptPlugin.loadGlobalInstances()
-
-    let mpv = PlayerCore.active.mpv!
-    Logger.log("Configuration when building mpv: \(mpv.getString(MPVProperty.mpvConfiguration)!)", level: .verbose)
 
     // if have pending open request
     if let url = pendingURL {
@@ -366,8 +349,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
     }
 
     if !commandLineStatus.isCommandLine {
-      // check whether showing the welcome window after 0.1s
-      Timer.scheduledTimer(timeInterval: TimeInterval(0.1), target: self, selector: #selector(self.checkForShowingInitialWindow), userInfo: nil, repeats: false)
+      // Let Launch Services deliver opening events without imposing a fixed delay.
+      DispatchQueue.main.async { [weak self] in self?.checkForShowingInitialWindow() }
     } else {
       var lastPlayerCore: PlayerCore? = nil
       let getNewPlayerCore = { [self] () -> PlayerCore in
@@ -749,6 +732,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
     // if launched from command line, should ignore openFile once
     if shouldIgnoreOpenFile {
       shouldIgnoreOpenFile = false
+      pendingFilesForOpenFile.removeAll()
       return
     }
     let urls = pendingFilesForOpenFile.map { URL(fileURLWithPath: $0) }
