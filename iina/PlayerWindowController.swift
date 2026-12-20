@@ -668,7 +668,7 @@ class PlayerWindowController: NSWindowController, NSWindowDelegate {
     [leftLabel, rightLabel].forEach { $0.updateText(with: duration, given: pos, and: remaining) }
     player.touchBarSupport.touchBarPosLabels.forEach { $0.updateText(with: duration, given: pos,
                                                                      and: remaining) }
-    if andProgressBar {
+    if andProgressBar && !player.isScrubbing {
       let percentage = (pos.second / duration.second) * 100
       playSlider.doubleValue = percentage
       player.touchBarSupport.touchBarPlaySlider?.setDoubleValueSafely(percentage)
@@ -733,7 +733,8 @@ class PlayerWindowController: NSWindowController, NSWindowDelegate {
     guard player.info.state.active else { return }
     let percentage = 100 * sender.doubleValue / sender.maxValue
     if let duration = player.info.videoDuration?.second, duration > 0 {
-      player.scrub(to: duration * percentage / 100, final: NSApp.currentEvent?.type != .leftMouseDragged)
+      let tracking = (sender.cell as? PlaySliderCell)?.trackingScrub == true
+      player.scrub(to: duration * percentage / 100, final: !tracking)
     } else {
       player.seek(percent: percentage, forceExact: !followGlobalSeekTypeWhenAdjustSlider)
     }

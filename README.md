@@ -4,9 +4,13 @@
 
 A macOS fork of [IINA](https://github.com/iina/iina) for reviewing cuts. [Releases](https://github.com/akiyamasho/iina-for-directors/releases) · [Report an issue](https://github.com/akiyamasho/iina-for-directors/issues)
 
-Open a local video and move the pointer to show the director timeline with the playback controls. Drag the filmstrip or coral waveform. The gold playhead and cached preview follow the pointer while mpv seeks. Release for a precise seek. Click the time readout to jump to a timestamp. Use **− / +** for scale, **Fit** for the whole clip, or **Frames** for a frame strip around the playhead. Scroll over a zoomed strip to navigate. Use IINA’s frame-step controls to inspect actual neighboring frames in variable-rate media.
+Open a local video and move the pointer to show the timeline. Drag the filmstrip or waveform to seek precisely during the drag. The player keeps only the newest waiting position while decoding. Fast drags can skip intermediate pictures to keep up.
 
-Previews are generated in memory on background queues. Wide views can use nearby keyframes. Frame labels are zero-based estimates using the video track’s nominal rate (24 fps fallback). The waveform samples peaks from FFmpeg’s preferred embedded audio stream. Alternate tracks, external audio, rotation, filters and playback offsets may differ from the preview. Network streams, audio-only files, unknown durations and small windows retain the regular controls.
+- Hold **Shift** while dragging for one frame per four horizontal points. Start on the playhead to fine-tune the current shot. The gold number is the zero-based frame index.
+- Scroll over the strip for individual steps, even in **Fit**. Use **Frames** for a strip of adjacent frames, **− / +** for zoom or click the time readout to jump.
+- The regular playback slider also seeks precisely during a drag. The small timeline preview uses decoded frames cached in memory.
+
+The background audio scan also collects presentation timestamps for the preferred embedded video stream. Until indexing finishes, or when reliable packet times are unavailable or exceed the 16 MiB index limit, controls use the nominal frame rate (24 fps fallback). Some codecs do not have a one-to-one packet/frame mapping. The waveform samples peaks from FFmpeg’s preferred embedded audio stream. Alternate tracks, external audio, rotation, filters and playback offsets may differ from the preview. Network streams, audio-only files, unknown durations and small windows retain the regular controls.
 
 The app keeps the IINA.app path, bundle identifier, preferences, URL scheme and CLI. Installing replaces IINA. Keep a backup. Updates are delivered here via GitHub Releases. Release builds target Apple silicon and are ad hoc signed unless indicated otherwise.
 

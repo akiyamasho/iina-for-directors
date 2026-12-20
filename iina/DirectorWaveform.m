@@ -39,7 +39,13 @@ static double sampleValue(const uint8_t *p, enum AVSampleFormat fmt) {
     default: return 0;
   }
 }
-- (void)generateForPath:(NSString *)path duration:(double)duration completion:(void (^)(NSData *))completion {
+// Presentation order can differ from packet order (e.g. H.264 B-frames).
+static int compareTime(const void *a, const void *b) {
+  double lhs = *(const double *)a, rhs = *(const double *)b;
+  return (lhs > rhs) - (lhs < rhs);
+}
+
+- (void)generateForPath:(NSString *)path duration:(double)duration frameTimes:(void (^)(NSData *))frameTimes completion:(void (^)(NSData *))completion {
   unsigned generation = atomic_fetch_add(&_generation, 1) + 1;
   NSString *localPath = [path copy];
   dispatch_async(_queue, ^{
@@ -50,6 +56,7 @@ static double sampleValue(const uint8_t *p, enum AVSampleFormat fmt) {
     AVFrame *frame = NULL;
     NSMutableData *peaks = nil;
     BOOL decoded = NO;
+    NSMutableData *timestamps = [NSMutableData data];
     if (!isfinite(duration) || duration <= 0 || localPath.length == 0 || interrupted(&interrupt)) goto done;
     // A fixed upper bound keeps even very long media allocations modest.
     NSUInteger count = (NSUInteger)fmin(600000.0, fmax(1.0, ceil(duration * 100.0)));
@@ -61,20 +68,48 @@ static double sampleValue(const uint8_t *p, enum AVSampleFormat fmt) {
     if (avformat_open_input(&format, localPath.fileSystemRepresentation, NULL, NULL) < 0 ||
         avformat_find_stream_info(format, NULL) < 0) goto done;
     int streamIndex = av_find_best_stream(format, AVMEDIA_TYPE_AUDIO, -1, -1, NULL, 0);
-    if (streamIndex < 0) goto done;
-    AVStream *stream = format->streams[streamIndex];
-    const AVCodec *decoder = avcodec_find_decoder(stream->codecpar->codec_id);
-    if (!decoder || !(codec = avcodec_alloc_context3(decoder)) ||
-        avcodec_parameters_to_context(codec, stream->codecpar) < 0 || avcodec_open2(codec, decoder, NULL) < 0) goto done;
+    int videoIndex = av_find_best_stream(format, AVMEDIA_TYPE_VIDEO, -1, -1, NULL, 0);
+    AVStream *video = videoIndex < 0 ? NULL : format->streams[videoIndex];
+    AVStream *stream = streamIndex < 0 ? NULL : format->streams[streamIndex];
+    if (stream) {
+      const AVCodec *decoder = avcodec_find_decoder(stream->codecpar->codec_id);
+      if (!decoder || !(codec = avcodec_alloc_context3(decoder)) ||
+          avcodec_parameters_to_context(codec, stream->codecpar) < 0 || avcodec_open2(codec, decoder, NULL) < 0)
+        avcodec_free_context(&codec);
+    }
+    if (!codec && !video) goto done;
+    double origin = format->start_time != AV_NOPTS_VALUE ? (double)format->start_time / AV_TIME_BASE :
+      (video && video->start_time != AV_NOPTS_VALUE ? video->start_time * av_q2d(video->time_base) : 0);
     packet = av_packet_alloc(); frame = av_frame_alloc();
     if (!packet || !frame) goto done;
     double fallbackTime = 0;
     CFAbsoluteTime nextUpdate = CFAbsoluteTimeGetCurrent() + 0.35;
     for (unsigned i = 0; i < format->nb_streams; i++) {
-      if (i != streamIndex) format->streams[i]->discard = AVDISCARD_ALL;
+      if (i != streamIndex && i != videoIndex) format->streams[i]->discard = AVDISCARD_ALL;
     }
+    int readResult = 0;
     while (!interrupted(&interrupt)) {
-      int readResult = av_read_frame(format, packet);
+      readResult = av_read_frame(format, packet);
+      if (readResult >= 0 && video && packet->stream_index == videoIndex) {
+        // Bound the index to 16 MiB. Discard incomplete maps, e.g. missing PTS.
+        if (packet->pts == AV_NOPTS_VALUE || timestamps.length >= 16 * 1024 * 1024) {
+          timestamps = nil;
+          video->discard = AVDISCARD_ALL;
+        } else if (timestamps) {
+          double t = packet->pts * av_q2d(video->time_base) - origin;
+          if (isfinite(t) && t >= -0.000001 && t < duration) {
+            t = fmax(0, t);
+            [timestamps appendBytes:&t length:sizeof(t)];
+          }
+        }
+        av_packet_unref(packet);
+        continue;
+      }
+      if (!codec || (readResult >= 0 && packet->stream_index != streamIndex)) {
+        av_packet_unref(packet);
+        if (readResult < 0) break;
+        continue;
+      }
       if (readResult < 0) avcodec_send_packet(codec, NULL);
       else if (packet->stream_index == streamIndex) avcodec_send_packet(codec, packet);
       av_packet_unref(packet);
@@ -114,6 +149,19 @@ static double sampleValue(const uint8_t *p, enum AVSampleFormat fmt) {
         av_frame_unref(frame);
       }
       if (readResult < 0) break;
+    }
+    if (readResult == AVERROR_EOF && !interrupted(&interrupt) && timestamps.length >= 2 * sizeof(double)) {
+      NSUInteger n = timestamps.length / sizeof(double);
+      double *times = timestamps.mutableBytes;
+      qsort(times, n, sizeof(double), compareTime);
+      NSUInteger unique = 1;
+      for (NSUInteger i = 1; i < n; i++) {
+        if (times[i] > times[unique - 1]) times[unique++] = times[i];
+      }
+      timestamps.length = unique * sizeof(double);
+      dispatch_async(dispatch_get_main_queue(), ^{
+        if (atomic_load(&self->_generation) == generation) frameTimes(timestamps);
+      });
     }
   done:
     if (!decoded) peaks = nil;

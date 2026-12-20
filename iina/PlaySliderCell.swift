@@ -36,6 +36,7 @@ class PlaySliderCell: NSSliderCell {
   var drawChapters = Preference.bool(for: .showChapterPos)
 
   var isPausedBeforeSeeking = false
+  private(set) var trackingScrub = false
 
   override func awakeFromNib() {
     minValue = 0
@@ -175,6 +176,7 @@ class PlaySliderCell: NSSliderCell {
   override func startTracking(at startPoint: NSPoint, in controlView: NSView) -> Bool {
     isPausedBeforeSeeking = playerCore.info.state == .paused
     let result = super.startTracking(at: startPoint, in: controlView)
+    trackingScrub = result
     if result {
       playerCore.pause()
       playerCore.mainWindow.thumbnailPeekView.isHidden = true
@@ -184,6 +186,7 @@ class PlaySliderCell: NSSliderCell {
 
   override func stopTracking(last lastPoint: NSPoint, current stopPoint: NSPoint, in controlView: NSView, mouseIsUp flag: Bool) {
     super.stopTracking(last: lastPoint, current: stopPoint, in: controlView, mouseIsUp: flag)
+    trackingScrub = false
     if let slider = controlView as? NSSlider, let duration = playerCore.info.videoDuration?.second, duration > 0 {
       playerCore.scrub(to: duration * slider.doubleValue / slider.maxValue, final: true)
     }

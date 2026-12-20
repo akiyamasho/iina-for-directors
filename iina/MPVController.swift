@@ -1160,6 +1160,9 @@ class MPVController: NSObject {
         if needRecordSeekTime {
           recordedSeekStartTime = CACurrentMediaTime()
         }
+        // Do not block input on synchronous mpv reads or animate the seek OSD
+        // on every pointer sample. The timeline tracks the target directly.
+        guard !player.isScrubbing else { return }
         player.syncUI(.time)
         let current = player.info.videoPosition?.stringRepresentation ?? Constants.String.videoTimePlaceholder
         let total = player.info.videoDuration?.stringRepresentation ?? Constants.String.videoTimePlaceholder
@@ -1170,6 +1173,10 @@ class MPVController: NSObject {
     case MPV_EVENT_PLAYBACK_RESTART:
       DispatchQueue.main.async { [self] in
         player.info.isSeeking = false
+        if player.isScrubbing {
+          player.scrubFrameReady()
+          return
+        }
         // When playback is paused the display link may be shutdown in order to not waste energy.
         // The display link will be restarted while seeking. If playback is paused shut it down
         // again.
@@ -1180,8 +1187,7 @@ class MPVController: NSObject {
           recordedSeekTimeListener?(CACurrentMediaTime() - recordedSeekStartTime)
           recordedSeekTimeListener = nil
         }
-        player.playbackRestarted()
-        player.syncUI(.time)
+        player.playbackRestarted()  // Includes the final time sync.
       }
 
     case MPV_EVENT_END_FILE:

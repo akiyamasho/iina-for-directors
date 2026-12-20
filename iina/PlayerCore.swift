@@ -715,6 +715,7 @@ class PlayerCore: NSObject {
   ///     task is still running this method only changes the player state. When the background task ends it will notice that shutting
   ///     down was in progress and will call this method again to continue the process of shutting down..
   func shutdown() {
+    clearScrub()
     info.state = .shuttingDown
     guard !backgroundTaskInUse else { return }
     log("Shutting down")
@@ -968,6 +969,7 @@ class PlayerCore: NSObject {
   ///     and call this method again to continue the process of stopping. It is important to stop the background task as if it is still
   ///     running when the mpv core is shutdown it may call into mpv triggering a crash.
   func stop() {
+    clearScrub()
     guard info.state != .shutDown else { return }
     savePlaybackPosition()
 
@@ -1009,37 +1011,78 @@ class PlayerCore: NSObject {
     mpv.setFlag(MPVOption.Audio.mute, newState)
   }
 
-  // All scrub scheduling is owned by the main thread. Only the latest drag
-  // position is sent during each interval; release always sends an exact seek.
-  private var pendingScrub: DispatchWorkItem?
-  private var scrubTarget: Double?
-  private var scrubGeneration = 0
+  // A seek command reply only means mpv accepted it. Wait for playback restart
+  // (a frame is ready) before issuing the newest drag target. Otherwise repeated
+  // seeks into a long GOP can keep resetting the decoder before it shows a frame.
+  private(set) var isScrubbing = false
+  private var decodingScrub: Double?
+  private var latestScrub: Double?
+  private var scrubWatchdog: DispatchWorkItem?
+  private var scrubTicket: UInt64 = 0
 
-  func scrub(to seconds: Double, final: Bool, precise: Bool = false) {
-    guard seconds.isFinite, info.state.active else { return }
+  private func clearScrub() {
+    scrubTicket &+= 1
+    scrubWatchdog?.cancel()
+    scrubWatchdog = nil
+    decodingScrub = nil
+    latestScrub = nil
+    isScrubbing = false
+  }
+
+  func scrub(to seconds: Double, final: Bool) {
+    guard seconds.isFinite, info.state.loaded else { return }
     let duration = info.videoDuration?.second ?? 0
     let target = max(0, duration > 0 ? min(seconds, max(0, duration - 0.001)) : seconds)
-    scrubTarget = target
     if final {
-      pendingScrub?.cancel()
-      pendingScrub = nil
-      scrubTarget = nil
-      mpv.asyncCommand(.seek, args: ["\(target)", "absolute+exact"], checkError: false,
-                       replyUserdata: 0, level: .verbose)
+      // Release supersedes any queued drag and must never wait for an old seek.
+      let alreadySent = decodingScrub == target
+      let displayed = decodingScrub == nil && latestScrub == target && info.state == .paused && !info.isSeeking
+      clearScrub()
+      if displayed {
+        mainWindow.videoView.displayIdle()
+        playbackRestarted()
+      } else if !alreadySent {
+        sendScrubSeek(target)
+      }
       return
     }
-    guard pendingScrub == nil else { return }
-    let generation = scrubGeneration
-    let work = DispatchWorkItem { [weak self] in
-      guard let self = self, self.scrubGeneration == generation else { return }
-      self.pendingScrub = nil
-      guard let target = self.scrubTarget, self.info.state.active else { return }
-      self.scrubTarget = nil
-      self.mpv.asyncCommand(.seek, args: ["\(target)", precise ? "absolute+exact" : "absolute+keyframes"], checkError: false,
-                            replyUserdata: 0, level: .verbose)
+    isScrubbing = true
+    guard latestScrub != target else { return }
+    latestScrub = target
+    if decodingScrub == nil { startScrubSeek(target) }
+  }
+
+  private func sendScrubSeek(_ target: Double) {
+    mpv.asyncCommand(.seek, args: ["\(target)", "absolute+exact"], checkError: false,
+                     replyUserdata: 0, level: .verbose)
+  }
+
+  private func startScrubSeek(_ target: Double) {
+    decodingScrub = target
+    sendScrubSeek(target)
+    // A rejected seek, or a seek to the current time, may emit no restart.
+    // Only recover if another target arrived. Never retry the same frame.
+    scrubTicket &+= 1
+    let ticket = scrubTicket
+    let watchdog = DispatchWorkItem { [weak self] in
+      guard let self, self.scrubTicket == ticket else { return }
+      if self.decodingScrub == self.latestScrub {
+        // A timeout is not evidence of display. Ensure release reissues the target.
+        self.latestScrub = nil
+      }
+      self.scrubFrameReady()
     }
-    pendingScrub = work
-    DispatchQueue.main.asyncAfter(deadline: .now() + 0.016, execute: work)
+    scrubWatchdog = watchdog
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: watchdog)
+  }
+
+  func scrubFrameReady() {
+    guard let sent = decodingScrub else { return }
+    scrubTicket &+= 1
+    scrubWatchdog?.cancel()
+    scrubWatchdog = nil
+    decodingScrub = nil
+    if info.state.loaded, let next = latestScrub, next != sent { startScrubSeek(next) }
   }
 
   func seek(percent: Double, forceExact: Bool = false) {
@@ -1083,6 +1126,7 @@ class PlayerCore: NSObject {
 
   func seek(absoluteSecond: Double) {
     guard absoluteSecond.isFinite else { return }
+    if Thread.isMainThread { clearScrub() }
     mpv.asyncCommand(.seek, args: ["\(absoluteSecond)", "absolute+exact"], checkError: false,
                      replyUserdata: 0, level: .verbose)
   }
@@ -2124,10 +2168,7 @@ class PlayerCore: NSObject {
   ///         the player is no longer active.
   func fileStarted(path: String) {
     mainWindow.directorTimeline?.reset()
-    scrubGeneration += 1
-    pendingScrub?.cancel()
-    pendingScrub = nil
-    scrubTarget = nil
+    clearScrub()
     guard info.state.active else { return }
     log("File started")
 
@@ -2319,6 +2360,7 @@ class PlayerCore: NSObject {
   }
 
   func fileEnded(_ dueToStopCommand: Bool) {
+    clearScrub()
     // if receive end-file when loading file, might be error
     // wait for idle
     if info.state == .loading || info.state == .starting {
