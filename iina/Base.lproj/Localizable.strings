@@ -698,6 +698,9 @@
 "settings.pauseWhenOpen.label" = "Pause";
 "settings.pauseresumeWhen" = "Pause/resume when";
 "settings.playWhenEnteringFullScreen.label" = "Play upon entering full screen";
+"playlist.settings" = "Playlist Settings…";
+"settings.playlistMode.label" = "Playlist mode";
+"settings.playlistMode.desc" = "Play one file at a time. Turn on to queue multiple files.";
 "settings.playlistAutoAdd.desc" = "Requires restarting IINA to take effect.";
 "settings.playlistAutoAdd.label" = "Add files in the same folder automatically";
 "settings.playlistAutoPlayNext.label" = "Play next item automatically";

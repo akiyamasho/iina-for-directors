@@ -88,7 +88,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
   }
 
   // MARK: - Logs
-  private let observedPrefKeys: [Preference.Key] = [.logLevel, .thumbnailWidth]
+  private let observedPrefKeys: [Preference.Key] = [.logLevel, .thumbnailWidth, .playlistMode]
 
   override func observeValue(forKeyPath keyPath: String?, of object: Any?, change: [NSKeyValueChangeKey : Any]?, context: UnsafeMutableRawPointer?) {
     guard let keyPath, let change else { return }
@@ -100,6 +100,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
       }
     case Preference.Key.thumbnailWidth.rawValue:
       ThumbnailCache.clearThumbnailCache()
+    case Preference.Key.playlistMode.rawValue:
+      for player in PlayerCore.playerCores where player.info.state.loaded {
+        player.enforceSingleFilePlayback()
+      }
 
     default:
       return
@@ -858,7 +862,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
       // enqueue
       let playlistEmpty = PlayerCore.lastActive.info.$playlist.withLock { $0.isEmpty }
-      if let enqueueValue = queryDict["enqueue"], enqueueValue == "1", !playlistEmpty {
+      if Preference.bool(for: .playlistMode), queryDict["enqueue"] == "1", !playlistEmpty {
         PlayerCore.lastActive.appendToPlaylist(urlValue)
         PlayerCore.lastActive.postNotification(.iinaPlaylistChanged)
         PlayerCore.lastActive.sendOSD(.addToPlaylist(1))
@@ -902,7 +906,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     panel.canCreateDirectories = false
     panel.canChooseFiles = true
     panel.canChooseDirectories = true
-    panel.allowsMultipleSelection = true
+    panel.allowsMultipleSelection = Preference.bool(for: .playlistMode)
     if panel.runModal() == .OK {
       if Preference.bool(for: .recordRecentFiles) {
         for url in panel.urls {

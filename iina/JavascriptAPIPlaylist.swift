@@ -52,7 +52,7 @@ class JavascriptAPIPlaylist: JavascriptAPI, JavascriptAPIPlaylistExportable {
   }
 
   func add(_ url: JSValue, _ at: Int = -1) -> Any {
-    guard isPlaying() else { return false }
+    guard isPlaying(), Preference.bool(for: .playlistMode) else { return false }
 
     let count = player!.info.$playlist.withLock { $0.count }
     guard at < count else {

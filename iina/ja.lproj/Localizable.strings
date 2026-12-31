@@ -696,8 +696,11 @@
 "settings.pauseWhenOpen.label" = "一時停止";
 "settings.pauseresumeWhen" = "次のとき再生を一時停止/再開";
 "settings.playWhenEnteringFullScreen.label" = "フルスクリーンにしたとき再生";
+"playlist.settings" = "プレイリスト設定…";
+"settings.playlistMode.label" = "プレイリストモード";
+"settings.playlistMode.desc" = "通常は1ファイルだけ再生します。オンにすると複数のファイルを順に再生できます。";
 "settings.playlistAutoAdd.desc" = "変更を有効にするにはIINAの再起動が必要です。";
-"settings.playlistAutoAdd.label" = "同じフォルダに自動的にファイルを追加";
+"settings.playlistAutoAdd.label" = "同じフォルダ内のファイルを自動的にプレイリストに追加";
 "settings.playlistAutoPlayNext.label" = "次の項目を自動的に再生";
 "settings.playlistShowMetadata.label" = "利用可能なときはオーディオファイルのアーティスト名とトラック名を表示";
 "settings.playlistShowMetadataInMusicMode.label" = "\"ミュージックモード\" 時のみ";

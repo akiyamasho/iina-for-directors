@@ -141,6 +141,19 @@ class SidebarPlaylistPane: NSView, SidebarPane {
     scrollView.padding(.top, .horizontal).spacing(.bottom, to: buttonContainer)
     buttonContainer.padding(.bottom, .horizontal)
 
+    let settingsButton = NSButton(title: NSLocalizedString("playlist.settings", comment: "Open playlist settings"),
+                                  target: self, action: #selector(openPlaylistSettings))
+    settingsButton.translatesAutoresizingMaskIntoConstraints = false
+    addSubview(settingsButton)
+    settingsButton.center()
+    prefObserver.add(.playlistMode, runNow: true) { [unowned self] key in
+      let enabled = Preference.bool(for: key)
+      scrollView.isHidden = !enabled
+      buttonContainer.isHidden = !enabled
+      settingsButton.isHidden = enabled
+      if enabled { updateTable() }
+    }
+
     prefObserver.addAll(.playlistShowMetadata, .playlistShowMetadataInMusicMode) { [unowned self] _ in
       updateTable()
     }
@@ -158,8 +171,11 @@ class SidebarPlaylistPane: NSView, SidebarPane {
     player.observe(.iinaLoopStatusChanged) { [unowned self] _ in
       updateLoopBtnStatus()
     }
+  }
 
-    updateTable()
+  @objc private func openPlaylistSettings() {
+    SettingsWindow.default.show()
+    SettingsWindow.default.navigateTo(page: "general")
   }
 
   private func update() {
@@ -169,7 +185,7 @@ class SidebarPlaylistPane: NSView, SidebarPane {
   }
 
   private func updateTable() {
-    guard player.info.state.active else { return }
+    guard Preference.bool(for: .playlistMode), player.info.state.active else { return }
     player.getPlaylist()
     tableView.reloadData()
   }

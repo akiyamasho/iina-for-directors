@@ -366,18 +366,13 @@ class MPVController: NSObject {
     // Dropped media key support in 10.11 and 10.12.
     chkErr(setOptionString(MPVOption.Input.inputMediaKeys, no_str, level: .verbose))
 
-    setUserOption(PK.keepOpenOnFileEnd, type: .other, forName: MPVOption.Window.keepOpen,
-                  level: .verbose) { key in
-      let keepOpen = Preference.bool(for: PK.keepOpenOnFileEnd)
-      let keepOpenPl = !Preference.bool(for: PK.playlistAutoPlayNext)
-      return keepOpenPl ? "always" : (keepOpen ? "yes" : "no")
-    }
-
-    setUserOption(PK.playlistAutoPlayNext, type: .other, forName: MPVOption.Window.keepOpen,
-                  level: .verbose) { key in
-      let keepOpen = Preference.bool(for: PK.keepOpenOnFileEnd)
-      let keepOpenPl = !Preference.bool(for: PK.playlistAutoPlayNext)
-      return keepOpenPl ? "always" : (keepOpen ? "yes" : "no")
+    for key in [PK.keepOpenOnFileEnd, .playlistMode, .playlistAutoPlayNext] {
+      setUserOption(key, type: .other, forName: MPVOption.Window.keepOpen, level: .verbose) { _ in
+        let keepOpen = Preference.bool(for: .keepOpenOnFileEnd)
+        guard Preference.bool(for: .playlistMode) else { return keepOpen ? "always" : "no" }
+        guard Preference.bool(for: .playlistAutoPlayNext) else { return "always" }
+        return keepOpen ? "yes" : "no"
+      }
     }
 
     chkErr(setOptionString("watch-later-directory", Utility.watchLaterURL.path, level: .verbose))

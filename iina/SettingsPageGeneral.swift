@@ -135,11 +135,16 @@ class SettingsPageGeneral: SettingsPage {
     return section {
       SettingsList(title: .text_Playlist) {
         SettingsItem.Switch()
-          .image(name: "custom.list.bullet.badge.plus")
-          .bindTo(.playlistAutoAdd)
-        SettingsItem.Switch()
           .image(name: "custom.list.bullet.badge.play")
-          .bindTo(.playlistAutoPlayNext)
+          .hasDescription()
+          .bindTo(.playlistMode)
+          .withExpandingDetailView {
+            SettingsItem.Switch()
+              .bindTo(.playlistAutoAdd)
+            SettingsItem.Switch()
+              .bindTo(.playlistAutoPlayNext)
+          }
+          .bindExpandableView()
         SettingsItem.Switch()
           .image(name: "custom.music.microphone.badge.person.crop")
           .bindTo(.playlistShowMetadata)

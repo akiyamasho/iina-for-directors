@@ -118,9 +118,9 @@ class PlayerCore: NSObject {
       return currentForOpen.openURLs(urls)
     } else if
       urls.count > 1,
-      Preference.bool(for: .groupSimultaneousOpensInPlaylist)
+      !Preference.bool(for: .playlistMode) || Preference.bool(for: .groupSimultaneousOpensInPlaylist)
     {
-      // create new window, open all urls in that window
+      // Use a single new window for the selection.
       // this purposefully ignores `allowDuplicatePlayers`
       return newPlayerCore.openURLs(urls)
     } else {
@@ -448,8 +448,7 @@ class PlayerCore: NSObject {
   }
 
   /**
-   Open a list of urls. If there are more than one urls, add the remaining ones to
-   playlist and disable auto loading.
+   Open one file, or queue the whole selection when Playlist mode is enabled.
 
    - Returns: `nil` if no further action is needed, like opened a BD Folder; otherwise the
    count of playable files.
@@ -472,7 +471,12 @@ class PlayerCore: NSObject {
       }
     }
 
-    let playableFiles = getPlayableFiles(in: urls)
+    var playableFiles = getPlayableFiles(in: urls)
+    if !Preference.bool(for: .playlistMode), playableFiles.count > 1 {
+      // A cut may share a folder with its soundtrack and other audio stems.
+      let video = playableFiles.first { Utility.mediaType(forExtension: $0.pathExtension) == .video }
+      playableFiles = [video ?? playableFiles[0]]
+    }
     let count = playableFiles.count
 
     // check playable files count
@@ -480,11 +484,8 @@ class PlayerCore: NSObject {
       return 0
     }
 
-    if !autoLoad {
-      info.shouldAutoLoadFiles = false
-    } else {
-      info.shouldAutoLoadFiles = (count == 1)
-    }
+    // The folder matcher also finds external subtitles for a single file.
+    info.shouldAutoLoadFiles = autoLoad && count == 1
 
     // open the first file
     open(playableFiles[0])
@@ -868,7 +869,7 @@ class PlayerCore: NSObject {
           miniPlayer.window?.setFrameOrigin(.init(x: origin.x, y: origin.y + miniPlayer.videoView.frame.height))
         }
       }
-      if Preference.bool(for: .musicModeShowPlaylist) {
+      if Preference.bool(for: .playlistMode) && Preference.bool(for: .musicModeShowPlaylist) {
         miniPlayer.togglePlaylist(self)
       }
     }
@@ -1616,6 +1617,7 @@ class PlayerCore: NSObject {
   }
 
   func appendToPlaylist(_ path: String, silent: Bool = false) {
+    guard Preference.bool(for: .playlistMode) else { return }
     mpv.playlistAppend(path)
     info.isShuffled = false
     if !silent {
@@ -1652,6 +1654,7 @@ class PlayerCore: NSObject {
   }
 
   func addToPlaylist(paths: [String], at index: Int = -1) {
+    guard Preference.bool(for: .playlistMode) else { return }
     getPlaylist()
     info.isShuffled = false
     for path in paths {
@@ -1681,6 +1684,14 @@ class PlayerCore: NSObject {
     }
     info.isShuffled = false
     postNotification(.iinaPlaylistChanged)
+  }
+
+  /// mpv can expand a playlist URL itself. Keep only the playing entry when
+  /// that happens or when the user switches Playlist mode off during playback.
+  func enforceSingleFilePlayback() {
+    guard !Preference.bool(for: .playlistMode), mpv.getInt(MPVProperty.playlistCount) > 1 else { return }
+    clearPlaylist()
+    getPlaylist()
   }
 
   func clearPlaylist() {
@@ -2281,6 +2292,7 @@ class PlayerCore: NSObject {
     log("File loaded")
 
     info.state = .loaded
+    enforceSingleFilePlayback()
 
     // Must force drawing to cover the case where this player was previously used to play a video
     // and is now playing an audio file without an album cover and without using music mode.

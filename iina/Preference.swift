@@ -105,6 +105,7 @@ struct Preference {
 
     static let enableLiveText = Key("enableLiveText")
 
+    static let playlistMode = Key("playlistMode")
     static let playlistAutoAdd = Key("playlistAutoAdd")
     static let playlistAutoPlayNext = Key("playlistAutoPlayNext")
     static let playlistShowMetadata = Key("playlistShowMetadata")
@@ -1099,7 +1100,8 @@ struct Preference {
     .pauseWhenGoesToSleep: true,
     .playWhenEnteringFullScreen: false,
 
-    .playlistAutoAdd: true,
+    .playlistMode: false,
+    .playlistAutoAdd: false,
     .playlistAutoPlayNext: true,
     .playlistShowMetadata: true,
     .playlistShowMetadataInMusicMode: true,
@@ -1477,6 +1479,7 @@ struct Preference {
            .pauseWhenMinimized,
            .pauseWhenOpen,
            .pauseWhenPip,
+           .playlistMode,
            .playlistAutoAdd,
            .playlistAutoPlayNext,
            .playlistShowMetadata,

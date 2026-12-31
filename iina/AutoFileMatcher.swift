@@ -125,6 +125,7 @@ class AutoFileMatcher {
     log("Adding files to playlist")
     // add videos
     for video in filesGroupedByMediaType[.video]! + filesGroupedByMediaType[.audio]! {
+      guard Preference.bool(for: .playlistMode) else { return }
       // add to playlist
       if video.url.path == player.info.currentURL?.path {
         addedCurrentVideo = true
@@ -338,7 +339,7 @@ class AutoFileMatcher {
 
   func startMatching() throws {
     log("**Start matching")
-    let shouldAutoLoad = Preference.bool(for: .playlistAutoAdd)
+    let shouldAutoLoad = Preference.bool(for: .playlistMode) && Preference.bool(for: .playlistAutoAdd)
 
     do {
       guard let folder = player.info.currentURL?.deletingLastPathComponent(), folder.isFileURL else { return }
