@@ -525,7 +525,7 @@ class HistoryWindowController: NSWindowController, NSOutlineViewDelegate, NSOutl
 
   @objc func playAction(_ sender: Any?) {
     guard !selectedPlayableEntries.isEmpty else { return }
-    PlayerCore.active.openURLs(selectedPlayableEntries, shouldAutoLoad: false)
+    PlayerCore.currentForOpen.openURLs(selectedPlayableEntries, shouldAutoLoad: false)
   }
 
   @objc func playInNewWindowAction(_ sender: Any?) {

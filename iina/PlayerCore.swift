@@ -49,6 +49,19 @@ class PlayerCore: NSObject {
     return findIdlePlayerCore() ?? createPlayerCore()
   }
 
+  /// Resolve an in-place open on the main thread. A panel or History may have
+  /// taken focus, and the first player may already have been closed.
+  static var currentForOpen: PlayerCore {
+    let controller = NSApp.mainWindow?.windowController
+    if let player = (controller as? PlayerWindowController)?.player { return player }
+    if let player = (controller as? InitialWindowController)?.player { return player }
+    if let player = _lastActive, player.info.state.active, !player.isManagedByPlugin {
+      return player
+    }
+    if let player = playerCores.first(where: { $0.info.state.active }) { return player }
+    return playerCores.isEmpty ? first : newPlayerCore
+  }
+
   static var activeOrNew: PlayerCore {
     if playerCores.isEmpty {
       return first
@@ -56,7 +69,7 @@ class PlayerCore: NSObject {
     if Preference.bool(for: .alwaysOpenInNewWindow) {
       return newPlayerCore
     } else {
-      return active
+      return currentForOpen
     }
   }
 
@@ -85,7 +98,7 @@ class PlayerCore: NSObject {
   static func activeOrNewForMenuAction(isAlternative: Bool) -> PlayerCore {
     // since it's from a menu item, there is at least one player core
     let useNew = Preference.bool(for: .alwaysOpenInNewWindow) != isAlternative
-    return useNew ? newPlayerCore : active
+    return useNew ? newPlayerCore : currentForOpen
   }
 
   /**
@@ -102,7 +115,7 @@ class PlayerCore: NSObject {
     }
     if openInCurrentWindow {
       // open all urls in the active window if any (or, all in one new window)
-      return active.openURLs(urls)
+      return currentForOpen.openURLs(urls)
     } else if
       urls.count > 1,
       Preference.bool(for: .groupSimultaneousOpensInPlaylist)

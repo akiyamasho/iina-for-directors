@@ -1049,7 +1049,7 @@ struct Preference {
   static let defaultPreference: [Preference.Key: Any] = [
     .receiveBetaUpdate: false,
     .actionAfterLaunch: ActionAfterLaunch.welcomeWindow.rawValue,
-    .alwaysOpenInNewWindow: true,
+    .alwaysOpenInNewWindow: false,
     .groupSimultaneousOpensInPlaylist: false,
     .allowDuplicatePlayers: false,
     .enableCmdN: false,

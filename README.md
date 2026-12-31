@@ -4,6 +4,8 @@
 
 A macOS fork of [IINA](https://github.com/iina/iina) for reviewing cuts. [Releases](https://github.com/akiyamasho/iina-for-directors/releases) · [Report an issue](https://github.com/akiyamasho/iina-for-directors/issues)
 
+Opening a file from Finder or with **⌘O** replaces the current video by default. Select several files together to play them as one playlist. Use **⌥⌘O** to open a separate window, or enable **Settings → General → Allow multiple player windows** to make that the default. Existing choices are preserved.
+
 Open a local video and move the pointer to show the timeline. Drag the filmstrip or waveform to seek precisely during the drag. The player keeps only the newest waiting position while decoding. Fast drags can skip intermediate pictures to keep up.
 
 - Press **⌘⇧W** for the previous frame or **⌘⇧E** for the next frame. Both pause playback and work in all five bundled keyboard presets.

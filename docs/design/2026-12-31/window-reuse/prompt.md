@@ -1,0 +1,7 @@
+# Open in the current window
+
+[Interaction storyboard](window-reuse.png) generated on 2026-12-31 with the built-in OpenAI ImageGen tool using synthetic scenery and no input images. The two panels show successive states of one player. The existing controls and window sizing preferences still apply.
+
+## Exact prompt
+
+UI mockup for IINA for Directors, a native macOS video player. Create a wide, minimal two-step interaction storyboard on a warm off-white background. Two sequential snapshots side by side aligned perfectly, with a thin right arrow in the gap. Label the left snapshot “Playing” and the right “After opening a file” in simple dark sans serif above each. Show the same single dark rounded player window at identical size and placement within each panel. The left window title is “Coast.mov” showing a golden hour seascape, its timeline playhead midway. The right window title is “Peak.mov” showing blue alpine peaks, its playhead near the start. Keep the same red yellow green window controls, compact floating transport controls, near-black plum bottom timeline with contiguous miniature film frames matching each scene, coral audio waveform and thin gold playhead. Only the media, title and timeline content change. Show one centered caption below both panels reading “Open in the current window”. No people, stacked windows, prompts, extra interface, badges or other annotations. Straight-on, crisp and understated, with cinematic imagery.

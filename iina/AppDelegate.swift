@@ -769,7 +769,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
   func droppedText(_ pboard: NSPasteboard, userData:String, error: NSErrorPointer) {
     if let url = pboard.string(forType: .string) {
       openFileCalled = true
-      PlayerCore.active.openURLString(url)
+      PlayerCore.currentForOpen.openURLString(url)
     }
   }
 
