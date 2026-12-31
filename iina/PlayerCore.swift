@@ -336,7 +336,7 @@ class PlayerCore: NSObject {
   private var pendingAutoLoad = false
 
   /// URL to open once an outstanding mpv stop command completes.
-  private var pendingUrl: URL?
+  private(set) var pendingUrl: URL?
 
   let playerNumber: Int
 
@@ -2697,10 +2697,12 @@ class PlayerCore: NSObject {
     if Preference.bool(for: .autoSwitchToMusicMode) {
       if overrideAutoSwitchToMusicMode {
         log("Skipping music mode auto-switch because overrideAutoSwitchToMusicMode is true", level: .verbose)
-      } else if audioStatus == .isAudio && !isInMiniPlayer && !mainWindow.fsState.isFullscreen {
+      } else if audioStatus == .isAudio && !isInMiniPlayer && !mainWindow.fsState.isFullscreen
+                  && !mainWindow.shouldPreserveWindowFrame {
         log("Current media is audio: auto-switching to mini player")
         switchToMiniPlayer(automatically: true, showMiniPlayer: false)
-      } else if audioStatus == .notAudio && isInMiniPlayer {
+      } else if audioStatus == .notAudio && isInMiniPlayer
+                  && !(miniPlayer.shouldPreserveWindowFrame && miniPlayer.isVideoVisible) {
         log("Current media is not audio: auto-switching to normal window")
         switchBackFromMiniPlayer(automatically: true, showMainWindow: false)
       }
@@ -2751,6 +2753,8 @@ class PlayerCore: NSObject {
 
   func windowScaleChanged() {
     guard mainWindow.loaded, info.state.active else { return }
+    // Ignore scale resets from the incoming file until its display size is known.
+    if mainWindow.shouldPreserveWindowFrame && mainWindow.pendingShow { return }
     let windowScale = mpv.getDouble(MPVOption.Window.windowScale)
     if fabs(windowScale - info.cachedWindowScale) > 10e-10 {
       mainWindow.setWindowScale(windowScale)
@@ -2897,6 +2901,7 @@ class PlayerCore: NSObject {
       deferredVideoSizeChange = true
       return
     }
+    let preserveFrame = mainWindow.shouldPreserveWindowFrame
     currentController.handleVideoSizeChange()
     if currentController.pendingShow {
       currentController.pendingShow = false
@@ -2915,7 +2920,7 @@ class PlayerCore: NSObject {
       }
       info.state = Preference.bool(for: .pauseWhenOpen) ? .paused : .playing
       syncUI(.playButton)
-      if Preference.bool(for: .fullScreenWhenOpen) && !mainWindow.fsState.isFullscreen && !isInMiniPlayer {
+      if !preserveFrame && Preference.bool(for: .fullScreenWhenOpen) && !mainWindow.fsState.isFullscreen && !isInMiniPlayer {
         mainWindow.toggleWindowFullScreen()
       }
     }

@@ -120,6 +120,11 @@ class MainWindowController: PlayerWindowController {
   var isVideoLoaded: Bool = false
 
   var shouldApplyInitialWindowSize = true
+  var shouldPreserveWindowFrame: Bool {
+    let timing: Preference.ResizeWindowTiming = Preference.enum(for: .resizeWindowTiming)
+    return !shouldApplyInitialWindowSize && timing == .never
+  }
+
   var isWindowHidden: Bool = false
   var isWindowMiniaturizedDueToPip = false
 
@@ -1267,7 +1272,10 @@ class MainWindowController: PlayerWindowController {
 
   func windowWillClose(_ notification: Notification) {
     directorTimeline?.reset()
-    shouldApplyInitialWindowSize = true
+    // A stream replacement temporarily closes the player to show its loading panel.
+    if player.pendingUrl == nil {
+      shouldApplyInitialWindowSize = true
+    }
     // Close PIP
     if pipStatus == .inPIP {
       exitPIP()
@@ -2327,22 +2335,32 @@ class MainWindowController: PlayerWindowController {
   func handleVideoSizeChange(keepWindowSize: Bool) {
     guard loaded, let window else { return }
 
+    let (width, height) = player.videoSizeForDisplay
+    let originalVideoSize = NSSize(width: width, height: height)
+    pip.aspectRatio = originalVideoSize
+    let frame = fsState.priorWindowedFrame ?? window.frame
+
+    // mpv may report several sizes for one open, even after playback starts.
+    // Fit the picture inside the existing frame without touching its geometry.
+    if shouldPreserveWindowFrame {
+      if keepWindowSize {
+        // The user changed the aspect lock or the window layout.
+        setWindowAspectRatio(frame.size)
+      }
+      if fsState == .windowed { updateWindowParametersForMPV(withFrame: frame) }
+      finishVideoSizeChange(frame: frame)
+      return
+    }
+
     // When starting to play the file try and find the screen the window was previously on.
     let screen = player.info.justStartedFile ? determineScreenToUse(window) : window.selectDefaultScreen()
     let screenRect = screen.visibleFrame
     let screenSize = screenRect.size
 
-    let (width, height) = player.videoSizeForDisplay
-
-    // set aspect ratio
-    let originalVideoSize = NSSize(width: width, height: height)
     setWindowAspectRatio(originalVideoSize)
-    pip.aspectRatio = originalVideoSize
 
     var rect: NSRect
     let needResizeWindow: Bool
-
-    let frame = fsState.priorWindowedFrame ?? window.frame
 
     if player.info.justStartedFile {
       // Many settings can require the window to be resized/repositioned:
@@ -2458,6 +2476,10 @@ class MainWindowController: PlayerWindowController {
       updateWindowParametersForMPV(withFrame: rect)
     }
 
+    finishVideoSizeChange(frame: rect)
+  }
+
+  private func finishVideoSizeChange(frame: NSRect) {
     // generate thumbnails after video loaded if it's the first time
     if !isVideoLoaded {
       player.generateThumbnails()
@@ -2466,12 +2488,12 @@ class MainWindowController: PlayerWindowController {
 
     // UI and slider
     updatePlayTime(withDuration: true, andProgressBar: true)
-    player.events.emit(.windowSizeAdjusted, data: rect)
+    player.events.emit(.windowSizeAdjusted, data: frame)
   }
 
   func updateWindowParametersForMPV(withFrame frame: NSRect? = nil) {
     guard let window else { return }
-    if let videoWidth = player.info.videoWidth {
+    if let videoWidth = player.info.videoWidth, videoWidth > 0 {
       let windowScale = Double((frame ?? window.frame).width) / Double(videoWidth)
       player.info.cachedWindowScale = windowScale
       player.mpv.setDouble(MPVOption.Window.windowScale, windowScale, level: .verbose)

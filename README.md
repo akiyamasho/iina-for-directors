@@ -6,6 +6,8 @@ A macOS fork of [IINA](https://github.com/iina/iina) for reviewing cuts. [Releas
 
 Opening a file from Finder or with **⌘O** replaces the current video by default. Only that file plays. A folder or multi-file drop opens the first video in the sorted selection, or the first playable file if there is no video. Use **⌥⌘O** to open a separate window.
 
+The first video sets the initial window size. Move or resize the player as you like. By default, subsequent videos fit inside that same frame, including when switching between landscape and portrait. If you previously enabled automatic resizing, choose **Settings → Interface → Window → Do not resize** to keep the frame fixed.
+
 To queue files, turn on **Settings → General → Playlist mode**. Adding other media from the same folder is a separate option, off by default. Turning Playlist mode off clears the queue and keeps the current file playing.
 
 Open a local video and move the pointer to show the timeline. Drag the filmstrip or waveform to seek precisely during the drag. The player keeps only the newest waiting position while decoding. Fast drags can skip intermediate pictures to keep up.

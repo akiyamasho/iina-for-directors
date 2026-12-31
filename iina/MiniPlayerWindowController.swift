@@ -517,8 +517,13 @@ class MiniPlayerWindowController: PlayerWindowController, NSPopoverDelegate {
     volumeLabel.intValue = Int32(player.info.volume)
   }
 
+  var shouldPreserveWindowFrame: Bool {
+    let timing: Preference.ResizeWindowTiming = Preference.enum(for: .resizeWindowTiming)
+    return window?.isVisible == true && timing == .never
+  }
+
   override func handleVideoSizeChange() {
-    guard let window else { return }
+    guard let window, !shouldPreserveWindowFrame else { return }
     let (width, height) = videoSizeForDisplayInMusicMode()
     let aspect = CGFloat(width) / CGFloat(height)
     let currentHeight = videoView.frame.height
